@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import List, Optional
 from .models import Task, TaskCreate
-
+from sqlalchemy.orm import Session
+from . import models_orm
 
 class ITaskRepository(ABC):
     @abstractmethod
@@ -14,8 +15,16 @@ class ITaskRepository(ABC):
 
     @abstractmethod
     def get_by_id(self, task_id: int) -> Optional[Task]:
+        pass 
+    
+    @abstractmethod
+    def update_status(self, task_id: int, completed: bool) -> Optional[Task]:
         pass
 
+    # เพิ่ม Method ใหม่สำหรับค้นหาด้วยชื่อ
+    @abstractmethod
+    def get_by_title(self, title: str) -> Optional[Task]:
+        pass
 
 class InMemoryTaskRepository(ITaskRepository):
     def __init__(self):
@@ -26,20 +35,24 @@ class InMemoryTaskRepository(ITaskRepository):
         return self.tasks
 
     def create(self, task_in: TaskCreate) -> Task:
-        task = Task(id=self.current_id, **task_in.dict())
+        task = Task(id=self.current_id, **task_in.model_dump())
         self.tasks.append(task)
         self.current_id += 1
         return task
 
     def get_by_id(self, task_id: int) -> Optional[Task]:
-        for task in self.tasks:
-            if task.id == task_id:
-                return task
+        return next((task for task in self.tasks if task.id == task_id), None)
+
+    def update_status(self, task_id: int, completed: bool) -> Optional[Task]:
+        task = self.get_by_id(task_id)
+        if task:
+            task.completed = completed
+            return task
         return None
 
-
-from sqlalchemy.orm import Session
-from . import models_orm
+    # Implement การค้นหาด้วยชื่อ (วนลูปหา)
+    def get_by_title(self, title: str) -> Optional[Task]:
+        return next((task for task in self.tasks if task.title == title), None)
 
 
 class SqlTaskRepository(ITaskRepository):
@@ -47,25 +60,27 @@ class SqlTaskRepository(ITaskRepository):
         self.db = db
 
     def get_all(self):
-        # ต้องใช้ TaskORM (SQLAlchemy) ในการ query
         return self.db.query(models_orm.TaskORM).all()
 
-
-    def create(self, task_in: TaskCreate):
-        # แปลง Pydantic (task_in) ให้กลายเป็น ORM (TaskORM) เพื่อบันทึก
+    def create(self, task_in: TaskCreate) -> Task:
         db_task = models_orm.TaskORM(**task_in.model_dump())
         self.db.add(db_task)
         self.db.commit()
         self.db.refresh(db_task)
         return db_task
-        
-    def update_status(self, task_id: int, completed: bool):
+
+    def get_by_id(self, task_id: int):
+        return self.db.query(models_orm.TaskORM).filter(models_orm.TaskORM.id == task_id).first()
+
+    def update_status(self, task_id: int, completed: bool) -> Optional[Task]:
         db_task = self.get_by_id(task_id)
         if db_task:
             db_task.completed = completed
             self.db.commit()
             self.db.refresh(db_task)
-        return db_task
-    def get_by_id(self, id: int):
-        # ... implementation ...
-        return self.db.query(models_orm)
+            return db_task
+        return None
+
+    # Implement การค้นหาด้วยชื่อ (Query Database)
+    def get_by_title(self, title: str) -> Optional[Task]:
+        return self.db.query(models_orm.TaskORM).filter(models_orm.TaskORM.title == title).first()
