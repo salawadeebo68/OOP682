@@ -1,9 +1,21 @@
 [project]
+<<<<<<< HEAD
 name = "oop682"
+=======
+name = "wk09"
+>>>>>>> 2227e0fb46e80fa939baaa14288c4de06504e2dc
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
+<<<<<<< HEAD
 dependencies = [
     "pyside6>=6.10.2",
+=======
+dependencies = []
+
+[tool.uv.workspace]
+members = [
+    "fastapi-lab",
+>>>>>>> 2227e0fb46e80fa939baaa14288c4de06504e2dc
 ]
